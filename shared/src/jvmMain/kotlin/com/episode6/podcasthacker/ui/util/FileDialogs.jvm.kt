@@ -86,7 +86,7 @@ internal actual fun rememberFileCopyLauncher(
 
 /** Copies via a temp sibling, so a failed copy never clobbers a file being replaced. */
 internal fun copyFile(source: File, target: File) {
-    val temp = File(target.parentFile, "${target.name}.part").toPath()
+    val temp = Files.createTempFile(target.absoluteFile.parentFile.toPath(), "export", ".part")
     try {
         Files.copy(source.toPath(), temp, StandardCopyOption.REPLACE_EXISTING)
         Files.move(temp, target.toPath(), StandardCopyOption.REPLACE_EXISTING)

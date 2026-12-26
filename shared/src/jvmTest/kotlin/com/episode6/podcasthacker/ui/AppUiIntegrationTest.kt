@@ -271,12 +271,17 @@ class AppUiIntegrationTest {
         onNodeWithText("Recently Played", substring = true).performClick()
         waitForExactlyOne(hasText("Episode Two"))
 
+        // the downloaded row long-presses to the export menu; it goes away with the file
+        val exportableRow = hasText("Episode Two") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+        waitForExactlyOne(exportableRow)
+
         // trash deletes the file: the row stays (play history kept), the trash button
         // greys out, and the play button becomes a live download button
         onNode(hasContentDescription("Delete file")).performClick()
         waitForExactlyOne(hasContentDescription("Delete file") and isNotEnabled())
         waitForExactlyOne(hasContentDescription("Download") and isEnabled())
         onNodeWithText("Episode Two").assertExists()
+        onNode(exportableRow).assertDoesNotExist()
 
         // re-downloading from the row restores playback + delete
         onNode(hasContentDescription("Download")).performClick()

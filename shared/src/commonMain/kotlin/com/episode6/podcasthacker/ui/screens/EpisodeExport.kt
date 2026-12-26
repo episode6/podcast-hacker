@@ -63,10 +63,9 @@ internal fun rememberEpisodeExporter(): ((episode: Episode, podcastTitle: String
     }
 }
 
-/** Only a settled download is exportable: a re-download may be rewriting the file. */
+/** Only a settled download is exportable: a running or failed re-download may leave a partial file. */
 internal fun Episode.isExportable(downloadStatus: EpisodeDownloadStatus?): Boolean =
-    downloadState == DownloadState.Downloaded &&
-        (downloadStatus == null || downloadStatus is EpisodeDownloadStatus.Failure)
+    downloadState == DownloadState.Downloaded && downloadStatus == null
 
 /**
  * The clickable row shared by the episode lists. A non-null [onExport] adds a long-press

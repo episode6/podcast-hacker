@@ -99,14 +99,23 @@ internal actual fun rememberFileCopyLauncher(
 }
 
 private fun Context.copyToDocument(source: File, uri: Uri) {
-    source.inputStream().use { input ->
-        try {
+    var outputOpened = false
+    try {
+        source.inputStream().use { input ->
             // "wt" truncates: the user may have picked an existing, longer file
             val output = contentResolver.openOutputStream(uri, "wt") ?: throw IOException("Can't open $uri")
+            outputOpened = true
             output.use { input.copyTo(it) }
-        } catch (e: Exception) {
-            runCatching { DocumentsContract.deleteDocument(contentResolver, uri) }
-            throw e
         }
+    } catch (e: Exception) {
+        // remove the partial copy, or the empty document the picker created — but not an
+        // existing file the user picked, if we failed before touching it
+        runCatching {
+            if (outputOpened || isEmptyDocument(uri)) DocumentsContract.deleteDocument(contentResolver, uri)
+        }
+        throw e
     }
 }
+
+private fun Context.isEmptyDocument(uri: Uri): Boolean =
+    contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize == 0L } ?: false

@@ -31,6 +31,16 @@ class CopyFileTest {
     }
 
     @Test
+    fun leavesUnrelatedPartFileAlone() {
+        source.writeText("new")
+        val unrelated = File(dir, "target.mp3.part").apply { writeText("mine") }
+
+        copyFile(source, target)
+
+        assertThat(unrelated.readText()).isEqualTo("mine")
+    }
+
+    @Test
     fun failureKeepsExistingTarget() {
         target.writeText("old")
 

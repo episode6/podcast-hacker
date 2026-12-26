@@ -217,14 +217,40 @@ class AppDeviceIntegrationTest {
         compose.waitForExactlyOne(hasText("Download"), timeoutMillis = 10_000)
     }
 
-    /** Fakes only the system save picker; the copy goes through the real ContentResolver. */
     @Test
     fun exportEpisode_copiesFileAndKeepsDownload() {
         val graph = testGraph()
-        val exported = File(graph.appDirs.cacheDir.toFile().apply { mkdirs() }, "exported.mp3")
         // a longer existing file proves the export truncates what it replaces
-        exported.writeBytes(ByteArray(5_000_000))
+        val exported = exportTarget(graph).apply { writeBytes(ByteArray(5_000_000)) }
         var suggestedName: String? = null
+        exportDownloadedEpisode(graph, exported, onPickerLaunched = { suggestedName = it })
+
+        val download = graph.downloadsRepository.downloadFilePath("ep-2").toFile()
+        compose.waitUntil(timeoutMillis = 10_000) { exported.length() == download.length() }
+        assertEquals("Test Podcast - Episode Two.mp3", suggestedName)
+        assertTrue(download.exists(), "export must copy, not move")
+        assertContentEquals(download.readBytes(), exported.readBytes())
+    }
+
+    @Test
+    fun exportEpisode_sourceGone_reportsFailureAndKeepsPickedFile() {
+        val graph = testGraph()
+        val exported = exportTarget(graph).apply { writeText("existing") }
+        // the download disappears while the picker is up
+        exportDownloadedEpisode(graph, exported, onPickerLaunched = {
+            assertTrue(graph.downloadsRepository.downloadFilePath("ep-2").toFile().delete())
+        })
+
+        compose.waitForExactlyOne(hasText("Export failed"))
+        assertEquals("existing", exported.readText())
+    }
+
+    private fun exportTarget(graph: AppGraph) =
+        File(graph.appDirs.cacheDir.toFile().apply { mkdirs() }, "exported.mp3")
+
+    /** Downloads an episode and exports it from its row to [target]. Fakes only the system
+     * save picker; the copy goes through the real ContentResolver. */
+    private fun exportDownloadedEpisode(graph: AppGraph, target: File, onPickerLaunched: (String?) -> Unit) {
         val registryOwner = object : ActivityResultRegistryOwner {
             override val activityResultRegistry = object : ActivityResultRegistry() {
                 override fun <I, O> onLaunch(
@@ -233,8 +259,8 @@ class AppDeviceIntegrationTest {
                     input: I,
                     options: ActivityOptionsCompat?,
                 ) {
-                    suggestedName = input as? String
-                    dispatchResult(requestCode, Activity.RESULT_OK, Intent().setData(Uri.fromFile(exported)))
+                    onPickerLaunched(input as? String)
+                    dispatchResult(requestCode, Activity.RESULT_OK, Intent().setData(Uri.fromFile(target)))
                 }
             }
         }
@@ -259,12 +285,6 @@ class AppDeviceIntegrationTest {
         compose.onNodeWithText("Episode Two").performTouchInput { longClick() }
         compose.waitForExactlyOne(hasText("Export file"), timeoutMillis = 5_000)
         compose.onNodeWithText("Export file").performClick()
-
-        val download = graph.downloadsRepository.downloadFilePath("ep-2").toFile()
-        compose.waitUntil(timeoutMillis = 10_000) { exported.length() == download.length() }
-        assertEquals("Test Podcast - Episode Two.mp3", suggestedName)
-        assertTrue(download.exists(), "export must copy, not move")
-        assertContentEquals(download.readBytes(), exported.readBytes())
     }
 
     @Test
