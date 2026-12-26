@@ -8,6 +8,11 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+# a new run for a PR cancels that PR's older one, which would otherwise hold two scarce
+# macOS runners; pushes to main, tags and manual runs get a group each, so never cancel
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 env:
   GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false -Dkotlin.incremental=false"
 jobs:
