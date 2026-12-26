@@ -29,4 +29,18 @@ class FormattingTest {
         assertThat(episodeSubtitle(null, 30.minutes)).isEqualTo("30m")
         assertThat(episodeSubtitle(null, null)).isNull()
     }
+
+    @Test
+    fun episodeFileName_joinsTitlesAndReplacesUnsafeChars() {
+        assertThat(episodeFileName("My Podcast", "Episode 1")).isEqualTo("My Podcast - Episode 1.mp3")
+        assertThat(episodeFileName(null, "AC/DC: \"live\"?\n part 2")).isEqualTo("AC_DC_ _live_ part 2.mp3")
+        assertThat(episodeFileName(null, "...")).isEqualTo("episode.mp3")
+        assertThat(episodeFileName(" ", "")).isEqualTo("episode.mp3")
+    }
+
+    @Test
+    fun episodeFileName_capsUtf8LengthWithoutSplittingSurrogates() {
+        assertThat(episodeFileName(null, "a" + "\uD83C\uDF99".repeat(100)))
+            .isEqualTo("a" + "\uD83C\uDF99".repeat(49) + ".mp3")
+    }
 }

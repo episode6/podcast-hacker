@@ -17,6 +17,8 @@ is no streaming.
 
 - Subscribe to podcasts via iTunes search or a pasted RSS url
 - Download episodes through tacita's ad-cutting pipeline
+- Export a downloaded episode's file anywhere on the device (long-press it in an episode
+  list; Android + desktop)
 - Play them with the usual comforts: seek, ±15/30s skips, playback speed, lock-screen /
   media-key controls, resume-from-position across restarts
 - Background-safe downloads on Android (user-initiated data transfer jobs on api 34+,

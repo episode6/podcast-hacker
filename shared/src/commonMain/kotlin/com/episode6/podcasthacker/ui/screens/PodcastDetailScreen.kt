@@ -1,13 +1,10 @@
 package com.episode6.podcasthacker.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -104,6 +101,7 @@ private fun EpisodeList(
 ) {
     val store = LocalAppGraph.current.appStore
     val episodes by store.stateOf { episodesByFeed[route.feedUrl].orEmpty() }
+    val exportEpisode = rememberEpisodeExporter()
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item(key = "header") {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -152,6 +150,9 @@ private fun EpisodeList(
                 onPlay = { store.dispatch(PlayEpisode(episode.guid)) },
                 onPause = { store.dispatch(TogglePlayPause) },
                 onDownload = { store.dispatch(DownloadEpisode(episode.guid)) },
+                onExport = exportEpisode
+                    ?.takeIf { episode.isExportable(downloadStatus) }
+                    ?.let { export -> { export(episode, podcast?.title) } },
             )
             HorizontalDivider()
         }
@@ -168,14 +169,9 @@ private fun EpisodeRow(
     onPlay: () -> Unit,
     onPause: () -> Unit,
     onDownload: () -> Unit,
+    onExport: (() -> Unit)?,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    EpisodeRowContainer(onClick = onClick, onExport = onExport) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 episode.title,
