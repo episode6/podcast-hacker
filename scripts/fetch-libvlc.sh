@@ -60,7 +60,9 @@ case "$PLATFORM_DIR" in
     windows-x64)
         curl -fsSL --retry 4 --retry-all-errors -o "$WORK/vlc.zip" \
             "https://get.videolan.org/vlc/$VLC_VERSION/win64/vlc-$VLC_VERSION-win64.zip"
-        unzip -q "$WORK/vlc.zip" -d "$WORK"
+        # windows' own bsdtar reads zips; CI's windows image has no unzip, and git bash's
+        # plain `tar` is GNU tar, which can't
+        "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$WORK/vlc.zip")" -C "$(cygpath -w "$WORK")"
         SRC="$WORK/vlc-$VLC_VERSION"
         cp "$SRC/libvlc.dll" "$SRC/libvlccore.dll" "$DEST/"
         cp -r "$SRC/plugins" "$DEST/plugins"
