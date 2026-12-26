@@ -2,6 +2,10 @@
 
 ### v1.1.10 - Unreleased
 
+- Downloaded episodes can now be exported: long-press one in a podcast's episode list or
+  in Recently Played and pick "Export file" to save a copy of the (ad-cut) mp3 anywhere
+  the system file picker can reach, named after the podcast and episode. Android and
+  desktop only; ios has no file dialogs yet.
 - Added a Collins project icon (`project-icon.svg` in the repo root, embedding a copy of
   the app icon) so the project shows the app icon in Collins' sidebar.
 - The Now Playing seek bar now shows a dot on the track at each skip point. The dots

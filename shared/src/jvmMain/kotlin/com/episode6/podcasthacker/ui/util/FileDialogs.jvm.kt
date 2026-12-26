@@ -7,9 +7,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import com.episode6.podcasthacker.coroutines.ioDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okio.Path
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 // AWT FileDialogs (native look, no new dependency). Launchers run on the AWT event
 // thread (compose desktop's Main), where a modal dialog pumps events in a nested loop,
@@ -53,5 +56,41 @@ internal actual fun rememberFileExportLauncher(
                 withContext(ioDispatcher) { runCatching { File(directory, chosenName).writeText(text) } }
             }
         }
+    }
+}
+
+@Composable
+internal actual fun rememberFileCopyLauncher(
+    title: String,
+    mimeType: String,
+    onFailure: () -> Unit,
+): ((source: Path, fileName: String) -> Unit)? {
+    val scope = rememberCoroutineScope()
+    val currentOnFailure by rememberUpdatedState(onFailure)
+    return { source, fileName ->
+        val dialog = FileDialog(null as Frame?, title, FileDialog.SAVE)
+        dialog.file = fileName
+        dialog.isVisible = true
+        val directory = dialog.directory
+        val chosenName = dialog.file // null when cancelled
+        if (directory != null && chosenName != null) {
+            scope.launch {
+                val result = withContext(ioDispatcher) {
+                    runCatching { copyFile(source.toFile(), File(directory, chosenName)) }
+                }
+                if (result.isFailure) currentOnFailure()
+            }
+        }
+    }
+}
+
+/** Copies via a temp sibling, so a failed copy never clobbers a file being replaced. */
+internal fun copyFile(source: File, target: File) {
+    val temp = Files.createTempFile(target.absoluteFile.parentFile.toPath(), "export", ".part")
+    try {
+        Files.copy(source.toPath(), temp, StandardCopyOption.REPLACE_EXISTING)
+        Files.move(temp, target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    } finally {
+        Files.deleteIfExists(temp)
     }
 }

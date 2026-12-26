@@ -45,3 +45,33 @@ internal fun episodeSubtitle(pubDate: Instant?, duration: Duration?): String? =
     listOfNotNull(pubDate?.formatShortDate(), duration?.formatRuntime())
         .takeIf { it.isNotEmpty() }
         ?.joinToString(" · ")
+
+private val fileNameUnsafeChars = Regex("""[\\/:*?"<>|\p{Cc}]+""")
+private val whitespaceRuns = Regex("""\s+""")
+
+/** Most filesystems cap names at 255 bytes; leaves room for a picker's " (1)" suffix. */
+private const val MAX_FILE_NAME_BYTES = 200
+
+/**
+ * Human-readable name for an exported episode file, e.g. `My Podcast - Episode 1.mp3`,
+ * with characters that any supported platform's filesystem rejects replaced.
+ */
+internal fun episodeFileName(podcastTitle: String?, episodeTitle: String): String {
+    val name = listOfNotNull(podcastTitle, episodeTitle)
+        .map { it.replace(whitespaceRuns, " ").replace(fileNameUnsafeChars, "_").trim() }
+        .filter { it.isNotEmpty() }
+        .joinToString(" - ")
+        .truncateToUtf8Bytes(MAX_FILE_NAME_BYTES)
+        .trim(' ', '.') // leading dots hide files
+        .ifEmpty { "episode" }
+    return "$name.mp3"
+}
+
+private fun String.truncateToUtf8Bytes(maxBytes: Int): String {
+    var result = this
+    while (result.encodeToByteArray().size > maxBytes) {
+        // never split a surrogate pair
+        result = result.dropLast(if (result.last().isLowSurrogate()) 2 else 1)
+    }
+    return result
+}

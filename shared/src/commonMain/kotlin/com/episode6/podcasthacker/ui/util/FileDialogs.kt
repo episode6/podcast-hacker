@@ -1,6 +1,7 @@
 package com.episode6.podcasthacker.ui.util
 
 import androidx.compose.runtime.Composable
+import okio.Path
 
 /**
  * A launcher that opens the platform's open-file dialog ([title] shown where the
@@ -24,3 +25,16 @@ internal expect fun rememberFileExportLauncher(
     mimeType: String,
     content: () -> String,
 ): (() -> Unit)?
+
+/**
+ * A launcher that opens the platform's save-file dialog and copies an existing (possibly
+ * large, binary) file to the chosen location, or null on platforms without file dialogs
+ * (ios). The launched lambda takes the source file and the file name to suggest.
+ * [onFailure] is invoked if the copy fails (never on cancel); a partial copy is removed.
+ */
+@Composable
+internal expect fun rememberFileCopyLauncher(
+    title: String,
+    mimeType: String,
+    onFailure: () -> Unit,
+): ((source: Path, fileName: String) -> Unit)?

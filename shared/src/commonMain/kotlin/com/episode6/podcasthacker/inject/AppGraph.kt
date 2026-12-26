@@ -10,6 +10,7 @@ import com.episode6.podcasthacker.data.db.appDatabaseBuilder
 import com.episode6.podcasthacker.data.network.AppUpdateChecker
 import com.episode6.podcasthacker.data.network.ItunesSearchClient
 import com.episode6.podcasthacker.data.network.platformHttpClient
+import com.episode6.podcasthacker.data.repo.DownloadsRepository
 import com.episode6.podcasthacker.data.repo.EpisodeRepository
 import com.episode6.podcasthacker.data.repo.SubscriptionRepository
 import com.episode6.podcasthacker.downloads.DownloadScheduler
@@ -56,6 +57,7 @@ interface AppGraph {
     val appUpdateChecker: AppUpdateChecker
     val subscriptionRepository: SubscriptionRepository
     val episodeRepository: EpisodeRepository
+    val downloadsRepository: DownloadsRepository
 
     @Provides @SingleIn(AppScope::class)
     fun provideAppDirs(context: PlatformContext, overrides: AppGraphOverrides): AppDirs =

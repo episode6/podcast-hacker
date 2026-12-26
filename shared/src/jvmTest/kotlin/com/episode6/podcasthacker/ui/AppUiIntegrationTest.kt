@@ -1,5 +1,6 @@
 package com.episode6.podcasthacker.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -207,6 +208,34 @@ class AppUiIntegrationTest {
         waitForExactlyOne(hasText("Download"))
     }
 
+    // never clicks Export file: that would open a real (blocking) AWT FileDialog
+    @Test
+    fun episodeRow_longPressOffersExportOnlyWhenDownloaded() = runComposeUiTest {
+        setContent { App(testGraph()) }
+
+        onNodeWithText("Add Podcast", substring = true).performClick()
+        onNode(hasSetTextAction()).performTextInput(FEED_URL)
+        waitForExactlyOne(hasText("Subscribe to RSS url"))
+        onNodeWithText("Subscribe to RSS url").performClick()
+        waitForExactlyOne(hasText("Test Podcast"))
+        onNodeWithText("Test Podcast").performClick()
+        waitForExactlyOne(hasText("Episode Two"))
+
+        val longClickable = SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+        onNode(hasText("Episode Two") and longClickable).assertDoesNotExist()
+
+        onNodeWithText("Episode Two").performClick()
+        waitForExactlyOne(hasText("Download"))
+        onNodeWithText("Download").performClick()
+        waitForExactlyOne(hasText("Delete Download"))
+        onNode(hasContentDescription("Back")).performClick()
+
+        waitForExactlyOne(hasText("Episode Two") and longClickable)
+        onNode(hasText("Episode One") and longClickable).assertDoesNotExist()
+        onNodeWithText("Episode Two").performTouchInput { longClick() }
+        waitForExactlyOne(hasText("Export file"))
+    }
+
     @Test
     fun recentlyPlayed_listsPlayedEpisode_trashDeletesFileButKeepsEntry() = runComposeUiTest {
         setContent { App(testGraph()) }
@@ -242,12 +271,17 @@ class AppUiIntegrationTest {
         onNodeWithText("Recently Played", substring = true).performClick()
         waitForExactlyOne(hasText("Episode Two"))
 
+        // the downloaded row long-presses to the export menu; it goes away with the file
+        val exportableRow = hasText("Episode Two") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+        waitForExactlyOne(exportableRow)
+
         // trash deletes the file: the row stays (play history kept), the trash button
         // greys out, and the play button becomes a live download button
         onNode(hasContentDescription("Delete file")).performClick()
         waitForExactlyOne(hasContentDescription("Delete file") and isNotEnabled())
         waitForExactlyOne(hasContentDescription("Download") and isEnabled())
         onNodeWithText("Episode Two").assertExists()
+        onNode(exportableRow).assertDoesNotExist()
 
         // re-downloading from the row restores playback + delete
         onNode(hasContentDescription("Download")).performClick()

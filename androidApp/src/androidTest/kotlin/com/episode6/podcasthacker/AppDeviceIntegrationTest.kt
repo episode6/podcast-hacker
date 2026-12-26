@@ -1,6 +1,14 @@
 package com.episode6.podcasthacker
 
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -20,6 +28,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.waitUntilExactlyOneExists
+import androidx.core.app.ActivityOptionsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import com.episode6.podcasthacker.inject.AppGraph
 import com.episode6.podcasthacker.inject.AppGraphOverrides
@@ -34,6 +43,9 @@ import io.ktor.http.headersOf
 import okio.Path.Companion.toOkioPath
 import org.junit.Rule
 import java.io.File
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.test.Test
 
 private const val FEED_URL = "https://example.com/feed.xml"
@@ -203,6 +215,76 @@ class AppDeviceIntegrationTest {
         // delete resets to downloadable
         compose.onNodeWithText("Delete Download").performClick()
         compose.waitForExactlyOne(hasText("Download"), timeoutMillis = 10_000)
+    }
+
+    @Test
+    fun exportEpisode_copiesFileAndKeepsDownload() {
+        val graph = testGraph()
+        // a longer existing file proves the export truncates what it replaces
+        val exported = exportTarget(graph).apply { writeBytes(ByteArray(5_000_000)) }
+        var suggestedName: String? = null
+        exportDownloadedEpisode(graph, exported, onPickerLaunched = { suggestedName = it })
+
+        val download = graph.downloadsRepository.downloadFilePath("ep-2").toFile()
+        compose.waitUntil(timeoutMillis = 10_000) { exported.length() == download.length() }
+        assertEquals("Test Podcast - Episode Two.mp3", suggestedName)
+        assertTrue(download.exists(), "export must copy, not move")
+        assertContentEquals(download.readBytes(), exported.readBytes())
+    }
+
+    @Test
+    fun exportEpisode_sourceGone_reportsFailureAndKeepsPickedFile() {
+        val graph = testGraph()
+        val exported = exportTarget(graph).apply { writeText("existing") }
+        // the download disappears while the picker is up
+        exportDownloadedEpisode(graph, exported, onPickerLaunched = {
+            assertTrue(graph.downloadsRepository.downloadFilePath("ep-2").toFile().delete())
+        })
+
+        compose.waitForExactlyOne(hasText("Export failed"))
+        assertEquals("existing", exported.readText())
+    }
+
+    private fun exportTarget(graph: AppGraph) =
+        File(graph.appDirs.cacheDir.toFile().apply { mkdirs() }, "exported.mp3")
+
+    /** Downloads an episode and exports it from its row to [target]. Fakes only the system
+     * save picker; the copy goes through the real ContentResolver. */
+    private fun exportDownloadedEpisode(graph: AppGraph, target: File, onPickerLaunched: (String?) -> Unit) {
+        val registryOwner = object : ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : ActivityResultRegistry() {
+                override fun <I, O> onLaunch(
+                    requestCode: Int,
+                    contract: ActivityResultContract<I, O>,
+                    input: I,
+                    options: ActivityOptionsCompat?,
+                ) {
+                    onPickerLaunched(input as? String)
+                    dispatchResult(requestCode, Activity.RESULT_OK, Intent().setData(Uri.fromFile(target)))
+                }
+            }
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides registryOwner) { App(graph) }
+        }
+
+        compose.onNodeWithText("Add Podcast", substring = true).performClick()
+        compose.onNode(hasSetTextAction()).performTextInput(FEED_URL)
+        compose.waitForExactlyOne(hasText("Subscribe to RSS url"), timeoutMillis = 5_000)
+        compose.onNodeWithText("Subscribe to RSS url").performClick()
+        compose.waitForExactlyOne(hasText("Test Podcast"), timeoutMillis = 10_000)
+        compose.onNodeWithText("Test Podcast").performClick()
+        compose.waitForExactlyOne(hasText("Episode Two"), timeoutMillis = 10_000)
+        compose.onNodeWithText("Episode Two").performClick()
+        compose.waitForExactlyOne(hasText("Download"), timeoutMillis = 5_000)
+        compose.onNodeWithText("Download").performClick()
+        compose.waitForExactlyOne(hasText("Delete Download"), timeoutMillis = 60_000)
+        compose.onNode(hasContentDescription("Back")).performClick()
+        compose.waitForExactlyOne(hasText("downloaded", substring = true))
+
+        compose.onNodeWithText("Episode Two").performTouchInput { longClick() }
+        compose.waitForExactlyOne(hasText("Export file"), timeoutMillis = 5_000)
+        compose.onNodeWithText("Export file").performClick()
     }
 
     @Test
