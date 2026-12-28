@@ -1,39 +1,23 @@
 package com.episode6.podcasthacker.ui.screens
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import coil3.compose.AsyncImage
 import com.episode6.podcasthacker.data.model.DownloadState
-import com.episode6.podcasthacker.data.model.Episode
 import com.episode6.podcasthacker.inject.LocalAppGraph
 import com.episode6.podcasthacker.store.DeleteDownload
 import com.episode6.podcasthacker.store.DownloadEpisode
-import com.episode6.podcasthacker.store.EpisodeDownloadStatus
 import com.episode6.podcasthacker.store.PlayEpisode
 import com.episode6.podcasthacker.store.TogglePlayPause
 import com.episode6.podcasthacker.ui.nav.EpisodeDetailRoute
 import com.episode6.podcasthacker.ui.nowplaying.MiniPlayerSpacer
-import com.episode6.podcasthacker.ui.util.AppIcons
 import com.episode6.podcasthacker.ui.util.formatShortDate
 import com.episode6.podcasthacker.ui.util.stateOf
 
@@ -74,9 +58,13 @@ internal fun RecentlyPlayedScreen(navController: NavController) {
                     nowPlaying?.episodeGuid == episode.guid && nowPlaying?.isPlaying == true
                 }
                 val downloadStatus by store.stateOf { downloads[episode.guid] }
-                RecentlyPlayedRow(
+                CrossShowEpisodeRow(
                     episode = episode,
-                    podcastTitle = podcastsByFeed[episode.feedUrl]?.title,
+                    subtitle = listOfNotNull(
+                        podcastsByFeed[episode.feedUrl]?.title,
+                        episode.lastPlayed?.let { "Played ${it.formatShortDate()}" },
+                        "↓ downloaded".takeIf { episode.downloadState == DownloadState.Downloaded },
+                    ).joinToString(" · "),
                     artworkUrl = podcastsByFeed[episode.feedUrl]?.artworkUrl,
                     isPlaying = isPlaying,
                     downloadStatus = downloadStatus,
@@ -97,103 +85,5 @@ internal fun RecentlyPlayedScreen(navController: NavController) {
             }
             item(key = "mini-player-spacer") { MiniPlayerSpacer() }
         }
-    }
-}
-
-@Composable
-private fun RecentlyPlayedRow(
-    episode: Episode,
-    podcastTitle: String?,
-    artworkUrl: String?,
-    isPlaying: Boolean,
-    downloadStatus: EpisodeDownloadStatus?,
-    onClick: () -> Unit,
-    onResume: () -> Unit,
-    onPause: () -> Unit,
-    onDownload: () -> Unit,
-    onDeleteFile: () -> Unit,
-    onExport: (() -> Unit)?,
-) {
-    val downloaded = episode.downloadState == DownloadState.Downloaded
-    EpisodeRowContainer(onClick = onClick, onExport = onExport) {
-        AsyncImage(
-            model = artworkUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                episode.title,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val subtitle = listOfNotNull(
-                podcastTitle,
-                episode.lastPlayed?.let { "Played ${it.formatShortDate()}" },
-                "↓ downloaded".takeIf { downloaded },
-            ).joinToString(" · ")
-            if (subtitle.isNotEmpty()) {
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Spacer(Modifier.width(8.dp))
-        when (downloadStatus) {
-            EpisodeDownloadStatus.Queued -> EpisodeRowQueuedIcon()
-            EpisodeDownloadStatus.Starting,
-            EpisodeDownloadStatus.CuttingAds,
-            EpisodeDownloadStatus.Finishing -> EpisodeRowProgress()
-            is EpisodeDownloadStatus.Downloading -> EpisodeRowProgress(downloadStatus.percentComplete)
-            is EpisodeDownloadStatus.Failure, null ->
-                if (downloaded) {
-                    RowIconButton(
-                        icon = if (isPlaying) AppIcons.Pause else AppIcons.Play,
-                        contentDescription = if (isPlaying) "Pause" else "Resume",
-                        enabled = true,
-                        onClick = if (isPlaying) onPause else onResume,
-                    )
-                } else {
-                    RowIconButton(
-                        icon = AppIcons.Download,
-                        contentDescription = "Download",
-                        enabled = true,
-                        onClick = onDownload,
-                    )
-                }
-        }
-        RowIconButton(
-            icon = AppIcons.Delete,
-            contentDescription = "Delete file",
-            enabled = downloaded,
-            onClick = onDeleteFile,
-        )
-    }
-}
-
-/** 32dp icon buttons matching the episode-list rows in PodcastDetailScreen. */
-@Composable
-private fun RowIconButton(
-    icon: ImageVector,
-    contentDescription: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    IconButton(onClick = onClick, enabled = enabled) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = if (enabled) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-            },
-            modifier = Modifier.size(EPISODE_ROW_ICON_SIZE),
-        )
     }
 }

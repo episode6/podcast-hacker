@@ -7,5 +7,6 @@ import kotlinx.serialization.Serializable
 @Serializable data class PodcastDetailRoute(val feedUrl: String)
 @Serializable data class EpisodeDetailRoute(val feedUrl: String, val episodeGuid: String)
 @Serializable data object RecentlyPlayedRoute
+@Serializable data object DownloadedRoute
 @Serializable data object LicensesRoute
 @Serializable data object AdFingerprintsRoute

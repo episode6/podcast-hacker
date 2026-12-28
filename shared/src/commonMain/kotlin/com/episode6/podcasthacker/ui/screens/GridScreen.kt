@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -62,6 +63,7 @@ import com.episode6.podcasthacker.store.RefreshAllFeeds
 import com.episode6.podcasthacker.store.UnsubscribeFromPodcast
 import com.episode6.podcasthacker.ui.nav.AdFingerprintsRoute
 import com.episode6.podcasthacker.ui.nav.AddPodcastRoute
+import com.episode6.podcasthacker.ui.nav.DownloadedRoute
 import com.episode6.podcasthacker.ui.nav.LicensesRoute
 import com.episode6.podcasthacker.ui.nav.PodcastDetailRoute
 import com.episode6.podcasthacker.ui.nav.RecentlyPlayedRoute
@@ -79,8 +81,9 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun GridScreen(navController: NavController) {
     val store = LocalAppGraph.current.appStore
-    // freshest release first; the Recently Played / Add Podcast label tiles are
-    // appended after the podcast items, so they always stay at the bottom
+    // freshest release first; the Downloaded / Recently Played / Add Podcast label tiles
+    // are appended after the podcast items, so they always stay at the bottom (with no
+    // subscriptions, Add Podcast leads them instead: see PodcastGrid)
     val subscriptions by store.stateOf { subscriptionsByLatestEpisode() }
     val isSyncing by store.stateOf { feedSync.isSyncing }
 
@@ -132,10 +135,11 @@ private fun PodcastGrid(
     subscriptions: List<Podcast>,
 ) {
     // The grid anchors its scroll position to the first visible item's key. On a cold
-    // start subscriptions load async, so the first frame holds only the trailing label
-    // tiles; the podcasts are then prepended above that anchor, leaving the grid parked
-    // at the bottom. Snap back on the empty->populated transition so a cold start lands
-    // at the top; later prepends (new subscriptions, re-sorts) never flip the key.
+    // start subscriptions load async, so the first frame holds only the label tiles (in
+    // their empty-library order, Add Podcast first); the podcasts are then prepended
+    // above that anchor, leaving the grid parked at the bottom. Snap back on the
+    // empty->populated transition so a cold start lands at the top; later prepends (new
+    // subscriptions, re-sorts) never flip the key.
     val gridState = rememberLazyGridState()
     LaunchedEffect(subscriptions.isEmpty()) {
         if (subscriptions.isNotEmpty()) gridState.scrollToItem(0)
@@ -155,11 +159,20 @@ private fun PodcastGrid(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // an empty library leads with Add Podcast: phones show one column, where it
+            // would otherwise sit below two tiles that only open empty lists
+            if (subscriptions.isEmpty()) addPodcastTile(navController)
             items(subscriptions, key = { it.feedUrl }) { podcast ->
                 PodcastTile(
                     podcast = podcast,
                     onClick = { navController.navigate(PodcastDetailRoute(feedUrl = podcast.feedUrl)) },
                     onUnsubscribe = { store.dispatch(UnsubscribeFromPodcast(podcast.feedUrl)) },
+                )
+            }
+            item(key = "downloaded") {
+                LabelTile(
+                    label = "↓\nDownloaded",
+                    onClick = { navController.navigate(DownloadedRoute) },
                 )
             }
             item(key = "recently-played") {
@@ -168,16 +181,22 @@ private fun PodcastGrid(
                     onClick = { navController.navigate(RecentlyPlayedRoute) },
                 )
             }
-            item(key = "add-podcast") {
-                LabelTile(
-                    label = "+\nAdd Podcast",
-                    onClick = { navController.navigate(AddPodcastRoute) },
-                )
-            }
+            if (subscriptions.isNotEmpty()) addPodcastTile(navController)
             item(key = "mini-player-spacer", span = { GridItemSpan(maxLineSpan) }) {
                 MiniPlayerSpacer()
             }
         }
+    }
+}
+
+/** The Add Podcast tile. One key at both of its positions (first on an empty
+ * library, last otherwise), so the grid treats it as one item that moves. */
+private fun LazyGridScope.addPodcastTile(navController: NavController) {
+    item(key = "add-podcast") {
+        LabelTile(
+            label = "+\nAdd Podcast",
+            onClick = { navController.navigate(AddPodcastRoute) },
+        )
     }
 }
 
@@ -388,7 +407,7 @@ private fun PodcastTile(
     }
 }
 
-/** Artwork-less grid tile (Add Podcast, Recently Played), sized like a podcast tile. */
+/** Artwork-less grid tile (Downloaded, Recently Played, Add Podcast), sized like a podcast tile. */
 @Composable
 private fun LabelTile(label: String, onClick: () -> Unit) {
     Surface(

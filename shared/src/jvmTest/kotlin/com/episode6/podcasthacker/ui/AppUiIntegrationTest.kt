@@ -48,6 +48,7 @@ import kotlinx.coroutines.flow.update
 import okio.Path.Companion.toOkioPath
 import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.minutes
 
 private const val FEED_URL = "https://example.com/feed.xml"
@@ -289,6 +290,48 @@ class AppUiIntegrationTest {
         onNode(hasContentDescription("Delete file") and isEnabled()).assertExists()
     }
 
+    @Test
+    fun downloaded_listsDownloadedEpisode_trashRemovesItFromTheList() = runComposeUiTest {
+        setContent { App(testGraph()) }
+
+        // empty state before anything has been downloaded
+        onNodeWithText("Downloaded", substring = true).performClick()
+        waitForExactlyOne(hasText("No downloaded episodes"))
+        onNode(hasContentDescription("Back")).performClick()
+
+        // subscribe and download an episode, without playing it
+        onNodeWithText("Add Podcast", substring = true).performClick()
+        onNode(hasSetTextAction()).performTextInput(FEED_URL)
+        waitForExactlyOne(hasText("Subscribe to RSS url"))
+        onNodeWithText("Subscribe to RSS url").performClick()
+        waitForExactlyOne(hasText("Test Podcast"))
+        onNodeWithText("Test Podcast").performClick()
+        waitForExactlyOne(hasText("Episode Two"))
+        onNodeWithText("Episode Two").performClick()
+        waitForExactlyOne(hasText("Download"))
+        onNodeWithText("Download").performClick()
+        waitForExactlyOne(hasText("Delete Download"))
+
+        // back on the grid, Downloaded now lists that episode and only that one
+        onNode(hasContentDescription("Back")).performClick()
+        waitForExactlyOne(hasText("Episode Two"))
+        onNode(hasContentDescription("Back")).performClick()
+        waitForExactlyOne(hasText("Downloaded", substring = true))
+        onNodeWithText("Downloaded", substring = true).performClick()
+        waitForExactlyOne(hasText("Episode Two"))
+        onNodeWithText("Episode One").assertDoesNotExist()
+        onNode(hasText("Test Podcast", substring = true)).assertExists() // the row's subtitle
+        // never played, so the control offers Play rather than Resume
+        onNode(hasContentDescription("Play") and isEnabled()).assertExists()
+        onNode(hasText("Episode Two") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
+            .assertExists()
+
+        // trash deletes the file, which takes the row off the list
+        onNode(hasContentDescription("Delete file")).performClick()
+        waitForExactlyOne(hasText("No downloaded episodes"))
+        onNodeWithText("Episode Two").assertDoesNotExist()
+    }
+
     /**
      * When the now-playing episode's file goes away, both faces of the sheet swap their
      * play button for a live download button (progress while the re-download runs), and
@@ -415,6 +458,38 @@ class AppUiIntegrationTest {
         waitForExactlyOne(hasText("No subscriptions yet"))
     }
 
+    @Test
+    fun gridLabelTiles_addPodcastLeadsOnlyWhileTheLibraryIsEmpty() = runComposeUiTest {
+        setContent { App(testGraph()) }
+
+        onNodeWithText("No subscriptions yet").assertExists()
+        assertEquals(
+            listOf("Add Podcast", "Downloaded", "Recently Played"),
+            labelTilesInReadingOrder("Downloaded", "Recently Played", "Add Podcast"),
+        )
+
+        // with a library, Add Podcast goes last
+        onNodeWithText("Add Podcast", substring = true).performClick()
+        onNode(hasSetTextAction()).performTextInput(FEED_URL)
+        waitForExactlyOne(hasText("Subscribe to RSS url"))
+        onNodeWithText("Subscribe to RSS url").performClick()
+        waitForExactlyOne(hasText("Test Podcast"))
+        assertEquals(
+            listOf("Downloaded", "Recently Played", "Add Podcast"),
+            labelTilesInReadingOrder("Downloaded", "Recently Played", "Add Podcast"),
+        )
+
+        // unsubscribing from the last podcast puts it first again
+        onNodeWithText("Test Podcast").performTouchInput { longClick() }
+        waitForExactlyOne(hasText("Unsubscribe"))
+        onNodeWithText("Unsubscribe").performClick()
+        waitForExactlyOne(hasText("No subscriptions yet"))
+        assertEquals(
+            listOf("Add Podcast", "Downloaded", "Recently Played"),
+            labelTilesInReadingOrder("Downloaded", "Recently Played", "Add Podcast"),
+        )
+    }
+
     /** Regression: the root grid used to keep a (dead) back button after popping back
      * to it — previousBackStackEntry was read mid-pop, while the popped entry was still
      * on the stack, and nothing ever re-read it. */
@@ -499,4 +574,13 @@ class AppUiIntegrationTest {
             )
         }
     }
+
+    /** The given grid label tiles in reading order (top to bottom, then left to right). */
+    private fun ComposeUiTest.labelTilesInReadingOrder(vararg labels: String): List<String> =
+        labels.sortedWith(
+            compareBy(
+                { onNodeWithText(it, substring = true).fetchSemanticsNode().positionInRoot.y },
+                { onNodeWithText(it, substring = true).fetchSemanticsNode().positionInRoot.x },
+            )
+        )
 }
