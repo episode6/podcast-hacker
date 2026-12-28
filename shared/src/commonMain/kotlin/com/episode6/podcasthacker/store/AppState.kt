@@ -2,6 +2,7 @@ package com.episode6.podcasthacker.store
 
 import com.episode6.podcasthacker.data.model.AdBoundary
 import com.episode6.podcasthacker.data.model.AdFingerprint
+import com.episode6.podcasthacker.data.model.DownloadState
 import com.episode6.podcasthacker.data.model.Episode
 import com.episode6.podcasthacker.data.model.Podcast
 import kotlin.time.Duration
@@ -33,6 +34,14 @@ data class AppState(
             episodesByFeed[podcast.feedUrl].orEmpty().mapNotNull { it.pubDate }.maxOrNull()
                 ?: Instant.DISTANT_PAST
         }
+
+    /** Every episode whose file is on disk, across all feeds, for the Downloaded screen:
+     * newest release first. Episodes without a pubDate sort last; the sort is stable, so
+     * ties keep their [episodesByFeed] order. */
+    fun downloadedEpisodes(): List<Episode> =
+        episodesByFeed.values.flatten()
+            .filter { it.downloadState == DownloadState.Downloaded }
+            .sortedByDescending { it.pubDate ?: Instant.DISTANT_PAST }
 }
 
 sealed interface EpisodeDownloadStatus {

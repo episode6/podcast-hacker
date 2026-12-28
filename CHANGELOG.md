@@ -2,6 +2,9 @@
 
 ### v1.1.10 - Unreleased
 
+- Added a **Downloaded** tile to the podcast grid. It opens a list of every downloaded
+  episode from every show, newest release first, where each can be played, exported
+  (long-press), or deleted to free space.
 - Downloaded episodes can now be exported: long-press one in a podcast's episode list or
   in Recently Played and pick "Export file" to save a copy of the (ad-cut) mp3 anywhere
   the system file picker can reach, named after the podcast and episode. Android and

@@ -62,6 +62,7 @@ import com.episode6.podcasthacker.store.RefreshAllFeeds
 import com.episode6.podcasthacker.store.UnsubscribeFromPodcast
 import com.episode6.podcasthacker.ui.nav.AdFingerprintsRoute
 import com.episode6.podcasthacker.ui.nav.AddPodcastRoute
+import com.episode6.podcasthacker.ui.nav.DownloadedRoute
 import com.episode6.podcasthacker.ui.nav.LicensesRoute
 import com.episode6.podcasthacker.ui.nav.PodcastDetailRoute
 import com.episode6.podcasthacker.ui.nav.RecentlyPlayedRoute
@@ -79,8 +80,8 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun GridScreen(navController: NavController) {
     val store = LocalAppGraph.current.appStore
-    // freshest release first; the Recently Played / Add Podcast label tiles are
-    // appended after the podcast items, so they always stay at the bottom
+    // freshest release first; the Downloaded / Recently Played / Add Podcast label tiles
+    // are appended after the podcast items, so they always stay at the bottom
     val subscriptions by store.stateOf { subscriptionsByLatestEpisode() }
     val isSyncing by store.stateOf { feedSync.isSyncing }
 
@@ -160,6 +161,12 @@ private fun PodcastGrid(
                     podcast = podcast,
                     onClick = { navController.navigate(PodcastDetailRoute(feedUrl = podcast.feedUrl)) },
                     onUnsubscribe = { store.dispatch(UnsubscribeFromPodcast(podcast.feedUrl)) },
+                )
+            }
+            item(key = "downloaded") {
+                LabelTile(
+                    label = "↓\nDownloaded",
+                    onClick = { navController.navigate(DownloadedRoute) },
                 )
             }
             item(key = "recently-played") {
@@ -388,7 +395,7 @@ private fun PodcastTile(
     }
 }
 
-/** Artwork-less grid tile (Add Podcast, Recently Played), sized like a podcast tile. */
+/** Artwork-less grid tile (Downloaded, Recently Played, Add Podcast), sized like a podcast tile. */
 @Composable
 private fun LabelTile(label: String, onClick: () -> Unit) {
     Surface(
