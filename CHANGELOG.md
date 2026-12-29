@@ -1,6 +1,6 @@
 # Podcast Hacker Changelog
 
-### v1.1.10 - Unreleased
+### v1.1.10 - 2026-12-28
 
 - Added a **Downloaded** tile to the podcast grid. It opens a list of every downloaded
   episode from every show, newest release first, where each can be played, exported
